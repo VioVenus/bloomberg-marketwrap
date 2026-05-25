@@ -1,0 +1,52 @@
+name: Daily Market Wrap Scraper
+
+on:
+  schedule:
+    - cron: '0 0 * * 1-5' # 00:00 UTC = 08:00 Taipei, Mon-Fri
+  workflow_dispatch:
+
+concurrency:
+  group: daily-scraper
+  cancel-in-progress: false
+
+jobs:
+  scrape-and-draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Run Scraper
+        env:
+          BLOOMBERG_STORAGE_STATE: ${{ secrets.BLOOMBERG_STORAGE_STATE }}
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+        run: |
+          # The exit code determines success or failure type.
+          # We don't want the workflow to fail entirely if it exits with 2 or 3,
+          # but we do want it to stop. Actually, for GitHub Actions, non-zero is a failure.
+          # That's fine, the user requested drafts for failure.
+          python -m src.main
+
+      - name: Upload Debug Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-artifacts
+          path: debug/
+          retention-days: 7
+          if-no-files-found: ignore
