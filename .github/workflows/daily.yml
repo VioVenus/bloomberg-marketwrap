@@ -1,8 +1,6 @@
 name: Daily Market Wrap Scraper
 
 on:
-  schedule:
-    - cron: '0 0 * * 1-5' # 00:00 UTC = 08:00 Taipei, Mon-Fri
   workflow_dispatch:
 
 concurrency:
